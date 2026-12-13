@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros/pagination.html" import render_pagination %}
+
+{% block title %}Пошук{% if query %}: {{ query }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 900px;">
+    <h2 class="mb-3">Пошук</h2>
+
+    <form action="{{ url_for('search') }}" method="GET" class="input-group mb-4">
+        <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Введіть запит для пошуку публікацій або користувачів...">
+        <input type="hidden" name="type" value="{{ search_type }}">
+        <button type="submit" class="btn btn-primary">Шукати</button>
+    </form>
+
+    {% if query %}
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if search_type == 'posts' else '' }}"
+               href="{{ url_for('search', q=query, type='posts') }}">
+                Публікації ({{ posts_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ 'active' if search_type == 'users' else '' }}"
+               href="{{ url_for('search', q=query, type='users') }}">
+                Користувачі ({{ users_count }})
+            </a>
+        </li>
+    </ul>
+
+    {% if pagination and pagination.items %}
+        {% if search_type == 'posts' %}
+        <div class="list-group shadow-sm">
+            {% for post in pagination.items %}
+            <a href="{{ url_for('posts.detail_post', id=post.id) }}" class="list-group-item list-group-item-action">
+                <div class="d-flex w-100 justify-content-between">
+                    <h5 class="mb-1">{{ post.title }}</h5>
+                    <small class="text-muted">{{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted else '' }}</small>
+                </div>
+                <p class="mb-1 text-secondary">{{ post.content[:150] }}{% if post.content|length > 150 %}...{% endif %}</p>
+                <small class="text-muted">
+                    Автор: {{ post.user.username if post.user else 'Anonymous' }} |
+                    ♥ {{ post.likes_count }} | Коментарі: {{ post.comments|length }}
+                </small>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="list-group shadow-sm">
+            {% for user in pagination.items %}
+            <a href="{{ url_for('users.user_profile', username=user.username) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="mb-1">{{ user.username }}</h6>
+                    {% if user.location %}
+                    <small class="text-muted d-block">{{ user.location }}</small>
+                    {% endif %}
+                    {% if user.bio %}
+                    <small class="text-secondary">{{ user.bio[:120] }}{% if user.bio|length > 120 %}...{% endif %}</small>
+                    {% endif %}
+                </div>
+                <span class="badge bg-secondary">Підписники: {{ user.followers_count }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {{ render_pagination(pagination, 'search', q=query, type=search_type) }}
+    {% else %}
+        <div class="alert alert-info">За запитом «{{ query }}» нічого не знайдено.</div>
+    {% endif %}
+    {% else %}
+        <p class="text-muted">Введіть ключове слово, щоб знайти публікації або користувачів.</p>
+    {% endif %}
+</div>
+{% endblock %}

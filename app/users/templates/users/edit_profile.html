@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros/form_macros.html" import render_field %}
+
+{% block title %}Редагувати профіль{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 600px;">
+    <div class="card shadow-sm p-4">
+        <h2 class="mb-4">Редагувати профіль</h2>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            {{ render_field(form.username) }}
+            {{ render_field(form.email) }}
+            {{ render_field(form.location) }}
+            {{ render_field(form.bio) }}
+
+            <div class="mt-4">
+                {{ form.submit(class="btn btn-primary") }}
+                <a href="{{ url_for('users.account') }}" class="btn btn-secondary ms-2">Скасувати</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

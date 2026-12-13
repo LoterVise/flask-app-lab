@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Профіль {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 850px;">
+    <div class="card shadow-sm p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <h2 class="mb-1">{{ user.username }}</h2>
+                {% if user.location %}
+                <p class="text-muted mb-1">Місцезнаходження: {{ user.location }}</p>
+                {% endif %}
+                <p class="text-muted small mb-2">
+                    На сайті з {{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}
+                </p>
+                {% if user.bio %}
+                <p class="mb-0" style="white-space: pre-wrap;">{{ user.bio }}</p>
+                {% else %}
+                <p class="text-muted fst-italic mb-0">Опис профілю відсутній.</p>
+                {% endif %}
+            </div>
+
+            <div>
+                {% if current_user.is_authenticated %}
+                    {% if current_user.id == user.id %}
+                        <a href="{{ url_for('users.edit_profile') }}" class="btn btn-outline-primary btn-sm">Редагувати профіль</a>
+                    {% elif current_user.is_following(user) %}
+                        <form action="{{ url_for('users.unfollow', username=user.username) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Відписатися</button>
+                        </form>
+                    {% else %}
+                        <form action="{{ url_for('users.follow', username=user.username) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary btn-sm">Підписатися</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="d-flex gap-3">
+            <a href="{{ url_for('users.user_followers', username=user.username) }}" class="text-decoration-none text-dark">
+                <strong>{{ user.followers_count }}</strong> підписників
+            </a>
+            <a href="{{ url_for('users.user_following', username=user.username) }}" class="text-decoration-none text-dark">
+                <strong>{{ user.followed_count }}</strong> підписок
+            </a>
+            <span class="text-muted">
+                <strong>{{ posts|length }}</strong> публікацій
+            </span>
+        </div>
+    </div>
+
+    <h4 id="user-posts" class="mb-3">Публікації користувача</h4>
+    {% if posts %}
+    <div class="list-group shadow-sm">
+        {% for post in posts %}
+        <a href="{{ url_for('posts.detail_post', id=post.id) }}" class="list-group-item list-group-item-action">
+            <div class="d-flex w-100 justify-content-between">
+                <h5 class="mb-1">{{ post.title }}</h5>
+                <small class="text-muted">{{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted else '' }}</small>
+            </div>
+            <p class="mb-1 text-secondary">{{ post.content[:140] }}{% if post.content|length > 140 %}...{% endif %}</p>
+            <small class="text-muted">
+                Категорія: {{ post.category }} | Лайків: {{ post.likes_count }} | Коментарів: {{ post.comments|length }}
+                {% if not post.is_active %}<span class="badge bg-warning text-dark ms-1">Прихований</span>{% endif %}
+            </small>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info">У цього користувача ще немає публікацій.</div>
+    {% endif %}
+</div>
+{% endblock %}

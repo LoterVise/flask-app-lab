@@ -1,22 +1,35 @@
 {% extends "base.html" %}
+{% from "macros/form_macros.html" import render_field %}
 
 {% block title %}{{ post.title }}{% endblock %}
 
 {% block content %}
 <div class="container mt-4" style="max-width: 800px;">
-    <div class="card shadow-sm p-4">
+    <div class="card shadow-sm p-4 mb-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <span class="badge bg-primary fs-6">{{ post.category }}</span>
-            <small class="text-muted">Опубліковано: {{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted else '' }}</small>
+            <small class="text-muted">
+                Опубліковано: {{ post.posted.strftime('%d.%m.%Y %H:%M') if post.posted else '' }}
+                {% if post.updated_at %}
+                    | Оновлено: {{ post.updated_at.strftime('%d.%m.%Y %H:%M') }}
+                {% endif %}
+            </small>
         </div>
 
         <h1 class="display-6 mb-3">{{ post.title }}</h1>
         <p class="text-muted mb-4">
-            <strong>Автор:</strong> {{ post.user.username if post.user else 'Anonymous' }} | 
-            <strong>Статус:</strong> {{ 'Активний' if post.is_active else 'Прихований' }}
+            <strong>Автор:</strong>
+            {% if post.user %}
+                <a href="{{ url_for('users.user_profile', username=post.user.username) }}" class="text-decoration-none">
+                    {{ post.user.username }}
+                </a>
+            {% else %}
+                Anonymous
+            {% endif %}
+            | <strong>Статус:</strong> {{ 'Активний' if post.is_active else 'Прихований' }}
         </p>
 
-        <div class="mb-4 lead" style="white-space: pre-wrap;">{{ post.content }}</div>
+        <div class="mb-4 post-content">{{ post.content | markdown }}</div>
 
         {% if post.tags %}
         <div class="mb-3">
@@ -27,15 +40,85 @@
         </div>
         {% endif %}
 
+        <div class="d-flex align-items-center gap-3 mb-3">
+            {% if current_user.is_authenticated %}
+                <form action="{{ url_for('posts.toggle_like', id=post.id) }}" method="POST" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if post.is_liked_by(current_user) %}
+                        <button type="submit" class="btn btn-danger btn-sm">♥ Вподобано ({{ post.likes_count }})</button>
+                    {% else %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">♡ Подобається ({{ post.likes_count }})</button>
+                    {% endif %}
+                </form>
+            {% else %}
+                <span class="text-muted">♥ Лайків: {{ post.likes_count }}</span>
+            {% endif %}
+        </div>
+
         <hr>
 
         <div class="d-flex justify-content-between align-items-center">
             <a href="{{ url_for('posts.all_posts') }}" class="btn btn-outline-secondary">← Back to Posts</a>
+            {% if current_user.is_authenticated and current_user.id == post.user_id %}
             <div>
                 <a href="{{ url_for('posts.edit_post', id=post.id) }}" class="btn btn-warning">Edit</a>
                 <a href="{{ url_for('posts.delete_post', id=post.id) }}" class="btn btn-danger ms-2">Delete</a>
             </div>
+            {% endif %}
         </div>
+    </div>
+
+    <!-- Секція коментарів -->
+    <div class="card shadow-sm p-4">
+        <h4 class="mb-3">Коментарі ({{ post.comments|length }})</h4>
+
+        {% if current_user.is_authenticated %}
+        <form action="{{ url_for('posts.add_comment', id=post.id) }}" method="POST" class="mb-4">
+            {{ comment_form.hidden_tag() }}
+            {{ render_field(comment_form.body) }}
+            {{ comment_form.submit(class="btn btn-primary btn-sm") }}
+        </form>
+        {% else %}
+        <p class="text-muted mb-4">
+            <a href="{{ url_for('users.login') }}">Увійдіть</a>, щоб залишити коментар.
+        </p>
+        {% endif %}
+
+        {% if post.comments %}
+            {% for comment in post.comments %}
+            <div class="border rounded p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                        <a href="{{ url_for('users.user_profile', username=comment.user.username) }}" class="fw-bold text-decoration-none">
+                            {{ comment.user.username }}
+                        </a>
+                        <small class="text-muted ms-2">
+                            {{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}
+                            {% if comment.updated_at %}(редаговано){% endif %}
+                        </small>
+                    </div>
+                    {% if current_user.is_authenticated %}
+                    <div class="d-flex gap-2">
+                        {% if current_user.id == comment.user_id %}
+                        <a href="{{ url_for('posts.edit_comment', comment_id=comment.id) }}" class="btn btn-outline-secondary btn-sm">
+                            Редагувати
+                        </a>
+                        {% endif %}
+                        {% if current_user.id == comment.user_id or current_user.id == post.user_id %}
+                        <form action="{{ url_for('posts.delete_comment', comment_id=comment.id) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Видалити</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                <p class="mb-0" style="white-space: pre-wrap;">{{ comment.body }}</p>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted mb-0">Коментарів поки немає. Будьте першим!</p>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

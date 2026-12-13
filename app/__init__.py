@@ -1,8 +1,13 @@
+import markdown as md
+import nh3
+from markupsafe import Markup
 from flask import Flask, render_template
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_bcrypt import Bcrypt
 from flask_login import LoginManager
+from flask_wtf.csrf import CSRFProtect
+from flask_mail import Mail
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 from pymongo import MongoClient
@@ -23,6 +28,8 @@ db = SQLAlchemy(model_class=Base)
 migrate = Migrate()
 bcrypt = Bcrypt()
 login_manager = LoginManager()
+csrf = CSRFProtect()
+mail = Mail()
 
 client = MongoClient('mongodb://LoterVise:goodpassword@localhost:27017/?authSource=admin')
 mongo_db = client['lab5_db']
@@ -35,9 +42,18 @@ def create_app(config_name='default'):
     app.config["SQLALCHEMY_ECHO"] = True
 
     db.init_app(app)
-    migrate.init_app(app, db)
+    migrate.init_app(app, db, render_as_batch=True)
     bcrypt.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
+    mail.init_app(app)
+
+    @app.template_filter('markdown')
+    def render_markdown(text):
+        if not text:
+            return ""
+        raw_html = md.markdown(text, extensions=['fenced_code', 'tables', 'nl2br'])
+        return Markup(nh3.clean(raw_html))
 
     login_manager.login_view = 'users.login'
     login_manager.login_message = 'Please log in to access this page.'
@@ -46,6 +62,10 @@ def create_app(config_name='default'):
     @app.errorhandler(404)
     def not_found(e):
         return render_template('404.html'), 404
+
+    @app.errorhandler(403)
+    def forbidden(e):
+        return render_template('403.html'), 403
 
     from .views import init_views
     init_views(app)
@@ -61,8 +81,4 @@ def create_app(config_name='default'):
     app.register_blueprint(post_bp)
 
     return app
-
-
-# Екземпляр за замовчуванням для тестів з  минулих лаб
-app = create_app()
 

@@ -3,11 +3,39 @@
 {% block title %}Account{% endblock %}
 
 {% block content %}
-<div class="container mt-4" style="max-width: 600px;">
+<div class="container mt-4" style="max-width: 700px;">
     <div class="card shadow-sm p-4">
-        <h2 class="mb-2">Welcome, {{ user.username }}!</h2>
-        <p class="text-muted mb-1">You have successfully logged in to your profile.</p>
-        <p class="mb-4"><strong>Email:</strong> {{ user.email }}</p>
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+                <h2 class="mb-1">Welcome, {{ user.username }}!</h2>
+                <p class="text-muted mb-0">
+                    Зареєстрований: {{ user.created_at.strftime('%d.%m.%Y') if user.created_at else '—' }}
+                </p>
+            </div>
+            <div>
+                <a href="{{ url_for('users.edit_profile') }}" class="btn btn-primary btn-sm">Редагувати профіль</a>
+                <a href="{{ url_for('users.user_profile', username=user.username) }}" class="btn btn-outline-secondary btn-sm ms-1">Публічний профіль</a>
+            </div>
+        </div>
+
+        <hr>
+
+        <p class="mb-2"><strong>Email:</strong> {{ user.email }}</p>
+        <p class="mb-2"><strong>Місцезнаходження:</strong> {{ user.location or 'Не вказано' }}</p>
+        <p class="mb-3"><strong>Про себе:</strong> {{ user.bio or 'Ще не заповнено.' }}</p>
+
+        <div class="d-flex gap-3 mb-4">
+            <a href="{{ url_for('users.user_followers', username=user.username) }}" class="btn btn-outline-dark btn-sm">
+                Підписники: <strong>{{ user.followers_count }}</strong>
+            </a>
+            <a href="{{ url_for('users.user_following', username=user.username) }}" class="btn btn-outline-dark btn-sm">
+                Підписки: <strong>{{ user.followed_count }}</strong>
+            </a>
+            <a href="{{ url_for('users.user_profile', username=user.username) }}#user-posts" class="btn btn-outline-dark btn-sm">
+                Публікації: <strong>{{ user.posts|length }}</strong>
+            </a>
+        </div>
+
         <div>
             <a href="{{ url_for('users.logout') }}" class="btn btn-outline-danger btn-sm">Logout</a>
         </div>

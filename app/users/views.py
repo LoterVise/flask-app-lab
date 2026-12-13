@@ -1,29 +1,27 @@
-from flask import Blueprint, render_template, request, url_for, redirect, flash, session, make_response
+from flask import Blueprint, render_template, request, url_for, redirect, flash, abort
 from flask_login import login_user, login_required, current_user, logout_user
+from sqlalchemy.orm import selectinload
 from app import db, bcrypt
+from app.email import send_notification_email
+from app.posts.models import Post
 from .models import User
-from .forms import RegistrationForm, LoginForm
+from .forms import RegistrationForm, LoginForm, EditProfileForm
 
 users_bp = Blueprint('users', __name__, template_folder='templates')
 
-# Заглушки для автентифікації користувачів (без бази даних)
-USERS_DATA = {
-    "admin": "admin123",
-    "student": "pass123",
-    "user": "password"
-}
 
-@users_bp.route("/hi/<string:name>") 
+@users_bp.route("/hi/<string:name>")
 def greetings(name):
     name = name.upper()
     age = request.args.get("age", None, type=int)
     return render_template("users/hi.html", name=name, age=age)
 
+
 @users_bp.route("/admin")
 def admin():
     to_url = url_for("users.greetings", name="administrator", age=45, _external=True)
-    print(to_url)
     return redirect(to_url)
+
 
 @users_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -41,19 +39,6 @@ def login():
             flash('Невірний email або пароль. Спробуйте ще раз.', 'danger')
 
     return render_template('users/login.html', form=form, title='Login')
-
-
-@users_bp.route('/account')
-@login_required
-def account():
-    return render_template('users/account.html', user=current_user)
-
-
-@users_bp.route('/list')
-@login_required
-def users_list():
-    users = db.session.scalars(db.select(User).order_by(User.id)).all()
-    return render_template('users/users_list.html', users=users)
 
 
 @users_bp.route('/register', methods=['GET', 'POST'])
@@ -75,110 +60,127 @@ def register():
         return redirect(url_for('users.login'))
     return render_template('users/register.html', form=form, title='Register')
 
-@users_bp.route('/profile')
-def profile():
-    if 'username' not in session:
-        flash('Помилка доступу: сесія недоступна. Будь ласка, спочатку увійдіть у систему!', 'danger')
-        return redirect(url_for('users.login'))
-
-    username = session['username']
-    cookies = request.cookies
-    theme = request.cookies.get('profile_theme') or session.get('profile_theme', 'light')
-    return render_template('users/profile.html', username=username, cookies=cookies, theme=theme)
-
-@users_bp.route('/set-theme/<string:theme_name>', methods=['GET', 'POST'])
-def set_theme(theme_name):
-    if 'username' not in session:
-        flash('Помилка доступу: необхідно увійти у систему для зміни теми!', 'danger')
-        return redirect(url_for('users.login'))
-
-    valid_themes = ['light', 'dark', 'blue']
-    if theme_name not in valid_themes:
-        theme_name = 'light'
-
-    response = make_response(redirect(url_for('users.profile')))
-    response.set_cookie('profile_theme', theme_name, max_age=30 * 24 * 60 * 60)
-    session['profile_theme'] = theme_name
-    flash(f'Колірну схему успішно змінено на: "{theme_name}"!', 'success')
-    return response
-
-@users_bp.route('/cookie/add', methods=['POST'])
-def add_cookie():
-    if 'username' not in session:
-        flash('Помилка доступу: необхідно увійти у систему для керування cookies!', 'danger')
-        return redirect(url_for('users.login'))
-
-    key = request.form.get('key', '').strip()
-    value = request.form.get('value', '').strip()
-    expires_str = request.form.get('expires', '').strip()
-
-    if not key:
-        flash('Помилка: назва (ключ) cookie не може бути порожньою!', 'danger')
-        return redirect(url_for('users.profile'))
-
-    response = make_response(redirect(url_for('users.profile')))
-
-    max_age = None
-    if expires_str:
-        try:
-            max_age = int(expires_str)
-            if max_age <= 0:
-                flash('Помилка: термін дії повинен бути додатним числом!', 'danger')
-                return redirect(url_for('users.profile'))
-        except ValueError:
-            flash('Помилка: термін дії має бути цілим числом секунд!', 'danger')
-            return redirect(url_for('users.profile'))
-
-    if max_age is not None:
-        response.set_cookie(key, value, max_age=max_age)
-        flash(f'Cookie "{key}" успішно додано з терміном дії {max_age} сек.!', 'success')
-    else:
-        response.set_cookie(key, value)
-        flash(f'Cookie "{key}" успішно додано на час поточної сесії!', 'success')
-
-    return response
-
-@users_bp.route('/cookie/delete', methods=['POST'])
-def delete_cookie():
-    if 'username' not in session:
-        flash('Помилка доступу: необхідно увійти у систему для керування cookies!', 'danger')
-        return redirect(url_for('users.login'))
-
-    key = request.form.get('key', '').strip()
-    if not key:
-        flash('Помилка: вкажіть ключ cookie для видалення!', 'danger')
-        return redirect(url_for('users.profile'))
-
-    if key not in request.cookies:
-        flash(f'Cookie з ключем "{key}" не знайдено серед поточних cookies.', 'warning')
-        return redirect(url_for('users.profile'))
-
-    response = make_response(redirect(url_for('users.profile')))
-    response.delete_cookie(key)
-    flash(f'Cookie "{key}" успішно видалено!', 'success')
-    return response
-
-@users_bp.route('/cookie/delete-all', methods=['POST'])
-def delete_all_cookies():
-    if 'username' not in session:
-        flash('Помилка доступу: необхідно увійти у систему для керування cookies!', 'danger')
-        return redirect(url_for('users.login'))
-
-    user_keys = [k for k in request.cookies if k != 'session']
-
-    if not user_keys:
-        flash('Немає збережених користувацьких cookies для видалення.', 'info')
-        return redirect(url_for('users.profile'))
-
-    response = make_response(redirect(url_for('users.profile')))
-    for k in user_keys:
-        response.delete_cookie(k)
-
-    flash(f'Всі користувацькі cookies ({len(user_keys)}) успішно видалено!', 'success')
-    return response
 
 @users_bp.route('/logout', methods=['GET', 'POST'])
 def logout():
     logout_user()
     flash('You have successfully logged out.', 'info')
     return redirect(url_for('users.login'))
+
+
+@users_bp.route('/account')
+@login_required
+def account():
+    return render_template('users/account.html', user=current_user)
+
+
+@users_bp.route('/account/edit', methods=['GET', 'POST'])
+@login_required
+def edit_profile():
+    form = EditProfileForm(
+        original_username=current_user.username,
+        original_email=current_user.email,
+        obj=current_user
+    )
+    if form.validate_on_submit():
+        current_user.username = form.username.data
+        current_user.email = form.email.data
+        current_user.location = form.location.data
+        current_user.bio = form.bio.data
+        db.session.commit()
+        flash('Профіль успішно оновлено!', 'success')
+        return redirect(url_for('users.account'))
+
+    return render_template('users/edit_profile.html', form=form)
+
+
+@users_bp.route('/list')
+@login_required
+def users_list():
+    users = db.session.scalars(
+        db.select(User).options(selectinload(User.followers), selectinload(User.followed)).order_by(User.id)
+    ).all()
+    return render_template('users/users_list.html', users=users)
+
+
+@users_bp.route('/<string:username>')
+def user_profile(username):
+    user = db.session.scalar(
+        db.select(User)
+        .options(selectinload(User.followers), selectinload(User.followed))
+        .where(User.username == username)
+    )
+    if not user:
+        abort(404)
+
+    posts_stmt = db.select(Post).where(Post.user_id == user.id).order_by(Post.posted.desc())
+    if not (current_user.is_authenticated and current_user.id == user.id):
+        posts_stmt = posts_stmt.where(Post.is_active.is_(True))
+    posts = db.session.scalars(posts_stmt).all()
+
+    return render_template('users/user_profile.html', user=user, posts=posts)
+
+
+@users_bp.route('/<string:username>/follow', methods=['POST'])
+@login_required
+def follow(username):
+    user = db.session.scalar(db.select(User).where(User.username == username))
+    if not user:
+        abort(404)
+    if user.id == current_user.id:
+        flash('Ви не можете підписатися на самого себе.', 'warning')
+        return redirect(request.referrer or url_for('users.user_profile', username=username))
+
+    if not current_user.is_following(user):
+        current_user.follow(user)
+        db.session.commit()
+        send_notification_email(
+            to=user.email,
+            subject='Новий підписник',
+            body=f'Користувач {current_user.username} підписався на ваш профіль!'
+        )
+    flash(f'Ви підписалися на {user.username}!', 'success')
+    return redirect(request.referrer or url_for('users.user_profile', username=username))
+
+
+@users_bp.route('/<string:username>/unfollow', methods=['POST'])
+@login_required
+def unfollow(username):
+    user = db.session.scalar(db.select(User).where(User.username == username))
+    if not user:
+        abort(404)
+
+    current_user.unfollow(user)
+    db.session.commit()
+    flash(f'Ви відписалися від {user.username}.', 'info')
+    return redirect(request.referrer or url_for('users.user_profile', username=username))
+
+
+@users_bp.route('/<string:username>/followers')
+def user_followers(username):
+    user = db.session.scalar(
+        db.select(User).options(selectinload(User.followers)).where(User.username == username)
+    )
+    if not user:
+        abort(404)
+    return render_template(
+        'users/follow_list.html',
+        profile_user=user,
+        users=user.followers,
+        title=f'Підписники {user.username}'
+    )
+
+
+@users_bp.route('/<string:username>/following')
+def user_following(username):
+    user = db.session.scalar(
+        db.select(User).options(selectinload(User.followed)).where(User.username == username)
+    )
+    if not user:
+        abort(404)
+    return render_template(
+        'users/follow_list.html',
+        profile_user=user,
+        users=user.followed,
+        title=f'Підписки {user.username}'
+    )

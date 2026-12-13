@@ -7,20 +7,42 @@
     <h2 class="mb-4 text-center">Users List ({{ users|length }})</h2>
 
     {% if users %}
-    <table class="table table-bordered table-striped">
+    <table class="table table-bordered table-striped align-middle">
         <thead class="table-warning">
             <tr>
                 <th>Id</th>
                 <th>Username</th>
                 <th>Email</th>
+                <th>Підписники</th>
+                <th>Дія</th>
             </tr>
         </thead>
         <tbody>
             {% for user in users %}
             <tr>
                 <td>{{ user.id }}</td>
-                <td>{{ user.username }}</td>
+                <td>
+                    <a href="{{ url_for('users.user_profile', username=user.username) }}" class="fw-semibold text-decoration-none">
+                        {{ user.username }}
+                    </a>
+                </td>
                 <td>{{ user.email }}</td>
+                <td>{{ user.followers_count }}</td>
+                <td>
+                    {% if current_user.id == user.id %}
+                        <span class="text-muted small">Це ви</span>
+                    {% elif current_user.is_following(user) %}
+                        <form action="{{ url_for('users.unfollow', username=user.username) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Відписатися</button>
+                        </form>
+                    {% else %}
+                        <form action="{{ url_for('users.follow', username=user.username) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary btn-sm">Підписатися</button>
+                        </form>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>

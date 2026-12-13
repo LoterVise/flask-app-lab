@@ -12,6 +12,9 @@
 
         {{ render_field(form.title) }}
         {{ render_field(form.content) }}
+        <div class="form-text mb-3">
+            Підтримується Markdown: <code># Заголовок</code>, <code>**жирний**</code>, <code>*курсив*</code>, <code>- список</code>, <code>`код`</code>, <code>[посилання](https://...)</code>.
+        </div>
 
         <div class="form-check mb-3">
             {{ form.is_active(class="form-check-input") }}
@@ -20,7 +23,6 @@
 
         {{ render_field(form.publish_date) }}
         {{ render_field(form.category) }}
-        {{ render_field(form.author_id) }}
         {{ render_field(form.tags) }}
 
         <div class="mt-4">

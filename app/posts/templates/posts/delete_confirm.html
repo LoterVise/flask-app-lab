@@ -13,6 +13,7 @@
             <p class="text-muted">Цю дію не можна буде скасувати.</p>
 
             <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-danger">Так, видалити</button>
                 <a href="{{ url_for('posts.detail_post', id=post.id) }}" class="btn btn-secondary ms-2">Скасувати</a>
             </form>

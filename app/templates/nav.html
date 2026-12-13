@@ -15,10 +15,6 @@
                 <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('resume') }}">Резюме</a>
                 </li>
-                <!-- Сторінка профілю -->
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('users.profile') }}">Профіль</a>
-                </li>
                 <!-- Список користувачів -->
                 <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('users.users_list') }}">Користувачі</a>
@@ -41,6 +37,11 @@
                 </li>
             </ul>
 
+            <form class="d-flex me-3 my-2 my-lg-0" action="{{ url_for('search') }}" method="GET">
+                <input class="form-control form-control-sm me-2" type="search" name="q" placeholder="Пошук..." aria-label="Пошук">
+                <button class="btn btn-outline-light btn-sm" type="submit">Пошук</button>
+            </form>
+
             <ul class="navbar-nav ms-auto">
                 {% if current_user.is_authenticated %}
                 <li class="nav-item me-2">
@@ -48,6 +49,7 @@
                 </li>
                 <li class="nav-item">
                     <form action="{{ url_for('users.logout') }}" method="POST" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-outline-danger btn-sm">Вихід</button>
                     </form>
                 </li>
